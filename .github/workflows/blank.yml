@@ -1,0 +1,52 @@
+
+name: Build Pixel Blocks APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: دریافت فایل‌های پروژه
+        uses: actions/checkout@v4
+
+      - name: آماده‌سازی جاوا
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: آماده‌سازی Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: نصب ابزار ساخت
+        run: npm install -g cordova@12
+
+      - name: آماده‌سازی بازی
+        run: |
+          unzip PIXEL_BLOCKS_V131_Free_Release_Base.zip
+          cordova create pixelblocks com.pixelblocks.puzzle "PIXEL BLOCKS"
+          mkdir -p pixelblocks/www
+          cp v131release/index.html pixelblocks/www/index.html
+
+      - name: ساخت APK
+        run: |
+          cd pixelblocks
+          cordova platform add android@13
+          cordova build android --debug
+
+      - name: ذخیره فایل APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pixel-Blocks-APK
+          path: pixelblocks/platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          
