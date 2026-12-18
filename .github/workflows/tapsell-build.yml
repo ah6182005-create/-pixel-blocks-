@@ -63,10 +63,6 @@ jobs:
         working-directory: app
         run: npm install
 
-      - name: Install Tapsell Cordova plugin
-        working-directory: app
-        run: npx cordova plugin add tapsell-v3-cordova-plugin@3.0.45
-
       - name: Build Android debug APK
         working-directory: app
         run: npx cordova build android --debug
