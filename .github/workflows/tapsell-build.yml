@@ -1,0 +1,79 @@
+name: Build PIXEL BLOCKS with Tapsell
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract Tapsell Cordova source
+        run: |
+          mkdir -p app
+          unzip -q 'PIXEL_BLOCKS_Tapsell_GitHub_Ready(1).zip' -d app
+
+      - name: Configure Tapsell credentials
+        working-directory: app
+        env:
+          TAPSELL_APP_KEY: ${{ secrets.TAPSELL_APP_KEY }}
+          TAPSELL_REWARDED_ZONE_ID: ${{ secrets.TAPSELL_REWARDED_ZONE_ID }}
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const file = 'www/index.html';
+          const appKey = process.env.TAPSELL_APP_KEY;
+          const zoneId = process.env.TAPSELL_REWARDED_ZONE_ID;
+          if (!appKey || !zoneId) {
+            throw new Error('Missing GitHub Actions secrets: TAPSELL_APP_KEY and/or TAPSELL_REWARDED_ZONE_ID');
+          }
+          let html = fs.readFileSync(file, 'utf8');
+          if (!html.includes("'PASTE_TAPSELL_APP_KEY_HERE'") ||
+              !html.includes("'PASTE_REWARDED_ZONE_ID_HERE'")) {
+            throw new Error('Expected Tapsell placeholders were not found; refusing to alter the source.');
+          }
+          html = html.replace("'PASTE_TAPSELL_APP_KEY_HERE'", JSON.stringify(appKey));
+          html = html.replace("'PASTE_REWARDED_ZONE_ID_HERE'", JSON.stringify(zoneId));
+          fs.writeFileSync(file, html);
+          if (html.includes('PASTE_TAPSELL_') || html.includes('PASTE_REWARDED_')) {
+            throw new Error('A Tapsell placeholder remains in the configured source.');
+          }
+          console.log('Tapsell configuration inserted; credential values are not printed.');
+          NODE
+
+      - name: Install project dependencies
+        working-directory: app
+        run: npm install
+
+      - name: Install Tapsell Cordova plugin
+        working-directory: app
+        run: npx cordova plugin add tapsell-v3-cordova-plugin@3.0.45
+
+      - name: Build Android debug APK
+        working-directory: app
+        run: npx cordova build android --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PIXEL-BLOCKS-Tapsell-APK
+          path: app/platforms/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
