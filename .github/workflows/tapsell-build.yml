@@ -73,6 +73,24 @@ jobs:
         working-directory: app
         run: npx cordova plugin add tapsell-v3-cordova-plugin@3.0.45
 
+      - name: Patch Tapsell plugin compatibility with Cordova Android 14
+        working-directory: app
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const file = 'platforms/android/app/src/main/java/ir/tapsell/sdk/TapsellCordovaInterface.java';
+          let source = fs.readFileSync(file, 'utf8');
+          const checks = (source.match(/cordova\\.getActivity\\(\\) instanceof TapsellAdActivity/g) || []).length;
+          const casts = (source.match(/\\(\\(TapsellAdActivity\\)\\(cordova\\.getActivity\\(\\)\\)\\)/g) || []).length;
+          if (checks !== 3 || casts !== 3) {
+            throw new Error('Unexpected Tapsell plugin source; compatibility patch was not applied.');
+          }
+          source = source.replaceAll('cordova.getActivity() instanceof TapsellAdActivity', '((Object) cordova.getActivity()) instanceof TapsellAdActivity');
+          source = source.replaceAll('((TapsellAdActivity)(cordova.getActivity()))', '((TapsellAdActivity)(Object)cordova.getActivity())');
+          fs.writeFileSync(file, source);
+          console.log('Applied safe Object-cast compatibility patch to Tapsell plugin.');
+          NODE
+
       - name: Build Android debug APK
         working-directory: app
         run: npx cordova build android --debug
