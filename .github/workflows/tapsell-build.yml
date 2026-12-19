@@ -106,6 +106,16 @@ jobs:
           const noNet = "else if(result.action==='onNoNetwork')toast('اتصال اینترنت را بررسی کن');";
           if (!html.includes(noNet)) throw new Error('Tapsell network callback not found.');
           html = html.replace(noNet, "else if(result.action==='onNoNetwork')toast('تپسل از طریق این اتصال به شبکه دسترسی ندارد؛ VPN یا اینترنت را بررسی کن'); else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));");
+          const startToast = "toast('در حال بررسی اتصال تبلیغ...');";
+          if (!html.includes(startToast)) throw new Error('Ad request diagnostic toast not found.');
+          html = html.replace(startToast, startToast + " clearTimeout(window.__pbAdRequestTimer); window.__pbAdRequestTimer=setTimeout(()=>toast('تپسل بعد از ۲۰ ثانیه پاسخی نداد؛ مشکل از ارتباط افزونه با سرور یا تنظیمات تبلیغ است'),20000);");
+          const callbackStart = "if(!result)return;";
+          if (!html.includes(callbackStart)) throw new Error('Ad request callback start not found.');
+          html = html.replace(callbackStart, "clearTimeout(window.__pbAdRequestTimer); if(!result){toast('پاسخ تبلیغ خالی بود');return;}");
+          const initCall = "tapsell.initialize(TAPSELL_CONFIG.appKey);";
+          if (!html.includes(initCall)) throw new Error('Tapsell initialization call not found.');
+          html = html.replace(initCall, initCall + " if(typeof tapsell.setDebugMode==='function')tapsell.setDebugMode(true);");
+
           fs.writeFileSync(file, html);
           console.log('Added rewarded-ad diagnostics and explicit button binding.');
           NODE
