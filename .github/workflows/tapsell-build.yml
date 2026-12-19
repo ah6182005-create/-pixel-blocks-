@@ -133,9 +133,7 @@ jobs:
           const startToast = "toast('در حال بررسی اتصال تبلیغ...');";
           if (!html.includes(startToast)) throw new Error('Ad request diagnostic toast not found.');
           html = html.replace(startToast, startToast + " clearTimeout(window.__pbAdRequestTimer); window.__pbAdRequestTimer=setTimeout(()=>toast('تپسل بعد از ۲۰ ثانیه پاسخی نداد؛ مشکل از ارتباط افزونه با سرور یا تنظیمات تبلیغ است'),20000);");
-          const callbackStart = "if(!result)return;";
-          if (!html.includes(callbackStart)) throw new Error('Ad request callback start not found.');
-          html = html.replace(callbackStart, "clearTimeout(window.__pbAdRequestTimer); if(!result){toast('پاسخ تبلیغ خالی بود');return;}");
+          // The request callback is already guarded and reset above; do not patch it a second time.
           const initCall = "tapsell.initialize(TAPSELL_CONFIG.appKey);";
           if (!html.includes(initCall)) throw new Error('Tapsell initialization call not found.');
           html = html.replace(initCall, initCall + " if(typeof tapsell.setDebugMode==='function')tapsell.setDebugMode(true);");
