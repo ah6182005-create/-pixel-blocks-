@@ -100,7 +100,7 @@ jobs:
           const reqCb = "if(!result)return;";
           if (!html.includes(reqCb)) throw new Error('Tapsell request callback start not found for request lock.');
           html = html.replace(reqCb, "if(!result){window.__pbAdRequestInFlight=false;return;} if(result.action!=='onAdAvailable')window.__pbAdRequestInFlight=false;");
-          const rewardCb = "if(result&&result.action==='onAdShowFinished'&&result.completed===true&&result.rewarded===true&&activeAdRewardCallback){";
+          const rewardCb = "if(result&&result.action==='onAdShowFinished'&&String(result.completed).toLowerCase()==='true'&&String(result.rewarded).toLowerCase()==='true'&&activeAdRewardCallback){";
           if (!html.includes(rewardCb)) throw new Error('Tapsell reward callback not found for request lock.');
           html = html.replace(rewardCb, "if(result&&result.action==='onAdShowFinished')window.__pbAdRequestInFlight=false; "+rewardCb);
           const showCb = "function(showResult){\n     // Reward is granted only by the SDK's onAdShowFinished callback.\n    });";
