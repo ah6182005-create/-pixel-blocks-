@@ -96,13 +96,16 @@ jobs:
           let html = fs.readFileSync(file, 'utf8');
           const fn = /function requestRewardedAd\(action='coins'\)\{\s*activeAdRewardAction=action;/;
           if (!fn.test(html)) throw new Error('Rewarded-ad function not found.');
-          html = html.replace(fn, m => m + "\\n toast('در حال بررسی اتصال تبلیغ...');");
+          html = html.replace(fn, m => m + "\n toast('در حال بررسی اتصال تبلیغ...');");
           const bind = /\$\('rewardAd'\)\.onclick=requestRewardedAd;/;
           if (!bind.test(html)) throw new Error('Rewarded-ad button binding not found.');
           html = html.replace(bind, "$('rewardAd').onclick=()=>requestRewardedAd('coins');");
           const guard = /if\(!window\.cordova\|\|!window\.tapsell\|\|!tapsellReady\|\|TAPSELL_CONFIG\.rewardedZoneId\.includes\('PASTE_'\)\)\{\s*toast\('تبلیغ تپسل هنوز پیکربندی نشده است'\);return;\s*\}/;
           if (!guard.test(html)) throw new Error('Tapsell readiness check not found.');
           html = html.replace(guard, "if(!window.cordova){toast('محیط اندروید آماده نیست؛ بازی را دوباره باز کن');return;} if(!window.tapsell){toast('افزونه تپسل بارگذاری نشده است');return;} if(!tapsellReady){toast('تپسل هنوز آماده نیست؛ چند لحظه بعد دوباره بزن');return;} if(TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){toast('شناسه تبلیغ تنظیم نشده است');return;}");
+          const noNet = "else if(result.action==='onNoNetwork')toast('اتصال اینترنت را بررسی کن');";
+          if (!html.includes(noNet)) throw new Error('Tapsell network callback not found.');
+          html = html.replace(noNet, "else if(result.action==='onNoNetwork')toast('تپسل از طریق این اتصال به شبکه دسترسی ندارد؛ VPN یا اینترنت را بررسی کن'); else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));");
           fs.writeFileSync(file, html);
           console.log('Added rewarded-ad diagnostics and explicit button binding.');
           NODE
