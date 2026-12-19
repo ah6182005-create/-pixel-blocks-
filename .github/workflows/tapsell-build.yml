@@ -61,6 +61,22 @@ jobs:
           console.log('Tapsell configuration inserted; credential values are not printed.');
           NODE
 
+      - name: Fix Tapsell rewarded ad rotation argument
+        working-directory: app
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const file = 'www/index.html';
+          let html = fs.readFileSync(file, 'utf8');
+          const wrong = "'tapsell_rotation_locked_portrait'";
+          if (!html.includes(wrong)) {
+            throw new Error('Expected rewarded-ad rotation argument was not found.');
+          }
+          html = html.replaceAll(wrong, 'window.tapsell_rotation_locked_portrait');
+          fs.writeFileSync(file, html);
+          console.log('Corrected Tapsell rotation argument to the plugin numeric constant.');
+          NODE
+
       - name: Install project dependencies
         working-directory: app
         run: npm install
