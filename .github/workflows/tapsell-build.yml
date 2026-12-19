@@ -61,20 +61,27 @@ jobs:
           console.log('Tapsell configuration inserted; credential values are not printed.');
           NODE
 
-      - name: Fix Tapsell rewarded ad rotation argument
+      - name: Fix Tapsell rewarded-ad callback handling
         working-directory: app
         run: |
           node <<'NODE'
           const fs = require('fs');
           const file = 'www/index.html';
           let html = fs.readFileSync(file, 'utf8');
-          const wrong = "'tapsell_rotation_locked_portrait'";
-          if (!html.includes(wrong)) {
-            throw new Error('Expected rewarded-ad rotation argument was not found.');
+          const strictCheck = "result.completed===true&&result.rewarded===true";
+          const tolerantCheck = "String(result.completed).toLowerCase()==='true'&&String(result.rewarded).toLowerCase()==='true'";
+          if (!html.includes(strictCheck)) {
+            throw new Error('Expected Tapsell reward callback check was not found.');
           }
-          html = html.replaceAll(wrong, 'window.tapsell_rotation_locked_portrait');
+          html = html.replace(strictCheck, tolerantCheck);
+          if (!html.includes("'tapsell_rotation_locked_portrait'")) {
+            throw new Error('Expected documented Tapsell portrait rotation string was not found.');
+          }
+          if (html.includes('window.tapsell_rotation_locked_portrait')) {
+            html = html.replaceAll('window.tapsell_rotation_locked_portrait', "'tapsell_rotation_locked_portrait'");
+          }
           fs.writeFileSync(file, html);
-          console.log('Corrected Tapsell rotation argument to the plugin numeric constant.');
+          console.log('Updated reward callback to accept boolean or string true; kept documented portrait rotation value.');
           NODE
 
       - name: Install project dependencies
