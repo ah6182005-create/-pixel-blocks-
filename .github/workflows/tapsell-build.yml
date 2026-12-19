@@ -106,6 +106,18 @@ jobs:
           const noNet = "else if(result.action==='onNoNetwork')toast('اتصال اینترنت را بررسی کن');";
           if (!html.includes(noNet)) throw new Error('Tapsell network callback not found.');
           html = html.replace(noNet, "else if(result.action==='onNoNetwork')toast('تپسل از طریق این اتصال به شبکه دسترسی ندارد؛ VPN یا اینترنت را بررسی کن'); else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));");
+          const genericError = "else toast('دریافت تبلیغ ناموفق بود؛ دوباره تلاش کن');";
+          if (!html.includes(genericError)) throw new Error('Generic Tapsell error branch not found.');
+          html = html.replace(genericError, "else alert('گزارش خطای تپسل\\n'+JSON.stringify(result,null,2));");
+          const noNetworkBranch = "else if(result.action==='onNoNetwork')toast('تپسل از طریق این اتصال به شبکه دسترسی ندارد؛ VPN یا اینترنت را بررسی کن');";
+          html = html.replace(noNetworkBranch, "else if(result.action==='onNoNetwork')alert('تپسل: عدم دسترسی به شبکه\\n'+JSON.stringify(result,null,2));");
+          const sdkErrorBranch = "else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));";
+          html = html.replace(sdkErrorBranch, "else if(result.action==='onError')alert('خطای تپسل\\n'+JSON.stringify(result,null,2));");
+          html = html.replace("if(!result){toast('پاسخ تبلیغ خالی بود');return;}", "if(!result){alert('تپسل پاسخ خالی برگرداند.');return;}");
+          html = html.replace("function(showResult){});", "function(showResult){if(showResult&&showResult.action&&showResult.action!=='onAdShowFinished')alert('خطای نمایش تبلیغ\\n'+JSON.stringify(showResult,null,2));});");
+          html = html.replace("}catch(e){activeAdRewardCallback=null;toast('خطا در اتصال به تبلیغ تپسل');}", "}catch(e){activeAdRewardCallback=null;alert('خطای اجرای تپسل\\n'+(e&&e.stack?e.stack:String(e)));}");
+          html = html.replace("}catch(e){tapsellReady=false;}", "}catch(e){tapsellReady=false;alert('خطای راه‌اندازی تپسل\\n'+(e&&e.stack?e.stack:String(e)));}");
+
           const startToast = "toast('در حال بررسی اتصال تبلیغ...');";
           if (!html.includes(startToast)) throw new Error('Ad request diagnostic toast not found.');
           html = html.replace(startToast, startToast + " clearTimeout(window.__pbAdRequestTimer); window.__pbAdRequestTimer=setTimeout(()=>toast('تپسل بعد از ۲۰ ثانیه پاسخی نداد؛ مشکل از ارتباط افزونه با سرور یا تنظیمات تبلیغ است'),20000);");
