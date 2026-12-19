@@ -84,6 +84,71 @@ jobs:
           console.log('Updated reward callback to accept boolean or string true; kept documented portrait rotation value.');
           NODE
 
+      - name: Improve automatic text contrast for light and dark themes
+        working-directory: app
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const file = 'www/index.html';
+          let html = fs.readFileSync(file, 'utf8');
+          const style = `
+          <style id="automatic-theme-text-contrast">
+          html[data-game-theme="dark"] { color-scheme: dark; }
+          html:not([data-game-theme="dark"]) { color-scheme: light; }
+          html[data-game-theme="dark"] body,
+          html[data-game-theme="dark"] .brand,
+          html[data-game-theme="dark"] .stat b,
+          html[data-game-theme="dark"] .panel p,
+          html[data-game-theme="dark"] .panel label,
+          html[data-game-theme="dark"] .panel .settings-label,
+          html[data-game-theme="dark"] .panel .rowline,
+          html[data-game-theme="dark"] .panel .mission-card,
+          html[data-game-theme="dark"] .panel .shop-item,
+          html[data-game-theme="dark"] .panel .stage-card,
+          html[data-game-theme="dark"] .panel .achievement-card,
+          html[data-game-theme="dark"] .panel .btn:not(.primary),
+          html[data-game-theme="dark"] input,
+          html[data-game-theme="dark"] select,
+          html[data-game-theme="dark"] textarea,
+          html:not([data-game-theme="dark"]) body,
+          html:not([data-game-theme="dark"]) .brand,
+          html:not([data-game-theme="dark"]) .stat b,
+          html:not([data-game-theme="dark"]) .panel p,
+          html:not([data-game-theme="dark"]) .panel label,
+          html:not([data-game-theme="dark"]) .panel .settings-label,
+          html:not([data-game-theme="dark"]) .panel .rowline,
+          html:not([data-game-theme="dark"]) .panel .mission-card,
+          html:not([data-game-theme="dark"]) .panel .shop-item,
+          html:not([data-game-theme="dark"]) .panel .stage-card,
+          html:not([data-game-theme="dark"]) .panel .achievement-card,
+          html:not([data-game-theme="dark"]) .panel .btn:not(.primary),
+          html:not([data-game-theme="dark"]) input,
+          html:not([data-game-theme="dark"]) select,
+          html:not([data-game-theme="dark"]) textarea {
+            color: var(--theme-text) !important;
+          }
+          html[data-game-theme="dark"] .muted,
+          html[data-game-theme="dark"] .hint,
+          html[data-game-theme="dark"] footer,
+          html[data-game-theme="dark"] .mission-meta,
+          html[data-game-theme="dark"] .shop-item .desc,
+          html[data-game-theme="dark"] .achievement-card small,
+          html:not([data-game-theme="dark"]) .muted,
+          html:not([data-game-theme="dark"]) .hint,
+          html:not([data-game-theme="dark"]) footer,
+          html:not([data-game-theme="dark"]) .mission-meta,
+          html:not([data-game-theme="dark"]) .shop-item .desc,
+          html:not([data-game-theme="dark"]) .achievement-card small {
+            color: var(--theme-muted) !important;
+          }
+          </style>`;
+          if (html.includes('id="automatic-theme-text-contrast"')) throw new Error('Contrast patch already exists.');
+          if (!html.includes('</head>')) throw new Error('HTML head closing tag not found.');
+          html = html.replace('</head>', style + '\\n</head>');
+          fs.writeFileSync(file, html);
+          console.log('Added theme-aware text contrast rules.');
+          NODE
+
       - name: Install project dependencies
         working-directory: app
         run: npm install
