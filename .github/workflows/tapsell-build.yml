@@ -80,8 +80,8 @@ jobs:
           const fs = require('fs');
           const file = 'platforms/android/app/src/main/java/ir/tapsell/sdk/TapsellCordovaInterface.java';
           let source = fs.readFileSync(file, 'utf8');
-          const checks = (source.match(/cordova\\.getActivity\\(\\) instanceof TapsellAdActivity/g) || []).length;
-          const casts = (source.match(/\\(\\(TapsellAdActivity\\)\\(cordova\\.getActivity\\(\\)\\)\\)/g) || []).length;
+          const checks = source.split('cordova.getActivity() instanceof TapsellAdActivity').length - 1;
+          const casts = source.split('((TapsellAdActivity)(cordova.getActivity()))').length - 1;
           if (checks !== 3 || casts !== 3) {
             throw new Error('Unexpected Tapsell plugin source; compatibility patch was not applied.');
           }
