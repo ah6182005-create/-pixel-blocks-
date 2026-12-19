@@ -112,7 +112,7 @@ jobs:
           const bind = /\$\('rewardAd'\)\.onclick=requestRewardedAd;/;
           if (!bind.test(html)) throw new Error('Rewarded-ad button binding not found.');
           html = html.replace(bind, "$('rewardAd').onclick=()=>requestRewardedAd('coins');");
-          const guard = /if\(!window\.cordova\|\|!window\.tapsell\|\|!tapsellReady\|\|TAPSELL_CONFIG\.rewardedZoneId\.includes\('PASTE_'\)\)\{\s*toast\('تبلیغ تپسل هنوز پیکربندی نشده است'\);return;\s*\}/;
+          const guard = /if\(!window\.cordova\|\|!window\.tapsell\|\|!tapsellReady\|\|TAPSELL_CONFIG\.rewardedZoneId\.includes\('PASTE_'\)\)\{(?:window\.__pbAdRequestInFlight=false;)?\s*toast\('تبلیغ تپسل هنوز پیکربندی نشده است'\);return;\s*\}/;
           if (!guard.test(html)) throw new Error('Tapsell readiness check not found.');
           html = html.replace(guard, "if(!window.cordova){toast('محیط اندروید آماده نیست؛ بازی را دوباره باز کن');return;} if(!window.tapsell){toast('افزونه تپسل بارگذاری نشده است');return;} if(!tapsellReady){toast('تپسل هنوز آماده نیست؛ چند لحظه بعد دوباره بزن');return;} if(TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){toast('شناسه تبلیغ تنظیم نشده است');return;}");
           const noNet = "else if(result.action==='onNoNetwork')toast('اتصال اینترنت را بررسی کن');";
