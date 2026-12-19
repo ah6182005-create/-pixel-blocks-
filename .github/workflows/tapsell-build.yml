@@ -94,20 +94,17 @@ jobs:
           const fs = require('fs');
           const file = 'www/index.html';
           let html = fs.readFileSync(file, 'utf8');
-          const oldStart = "function requestRewardedAd(action='coins'){\\n activeAdRewardAction=action;";
-          const newStart = "function requestRewardedAd(action='coins'){\\n activeAdRewardAction=action;\\n toast('در حال بررسی اتصال تبلیغ...');";
-          if (!html.includes(oldStart)) throw new Error('Rewarded-ad function start not found.');
-          html = html.replace(oldStart, newStart);
-          const oldBind = "$('rewardAd').onclick=requestRewardedAd;";
-          const newBind = "$('rewardAd').onclick=()=>requestRewardedAd('coins');";
-          if (!html.includes(oldBind)) throw new Error('Rewarded-ad button binding not found.');
-          html = html.replace(oldBind, newBind);
-          const oldGuard = "if(!window.cordova||!window.tapsell||!tapsellReady||TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){\\n  toast('تبلیغ تپسل هنوز پیکربندی نشده است');return;\\n }";
-          const newGuard = "if(!window.cordova){toast('محیط اندروید آماده نیست؛ بازی را یک‌بار ببند و باز کن');return;}\\n if(!window.tapsell){toast('افزونه تپسل در این نسخه بارگذاری نشده است');return;}\\n if(!tapsellReady){toast('تپسل هنوز آماده نیست؛ چند لحظه بعد دوباره بزن');return;}\\n if(TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){toast('شناسه تبلیغ تنظیم نشده است');return;}";
-          if (!html.includes(oldGuard)) throw new Error('Rewarded-ad readiness guard not found.');
-          html = html.replace(oldGuard, newGuard);
+          const fn = /function requestRewardedAd\(action='coins'\)\{\s*activeAdRewardAction=action;/;
+          if (!fn.test(html)) throw new Error('Rewarded-ad function not found.');
+          html = html.replace(fn, m => m + "\\n toast('در حال بررسی اتصال تبلیغ...');");
+          const bind = /\$\('rewardAd'\)\.onclick=requestRewardedAd;/;
+          if (!bind.test(html)) throw new Error('Rewarded-ad button binding not found.');
+          html = html.replace(bind, "$('rewardAd').onclick=()=>requestRewardedAd('coins');");
+          const guard = /if\(!window\.cordova\|\|!window\.tapsell\|\|!tapsellReady\|\|TAPSELL_CONFIG\.rewardedZoneId\.includes\('PASTE_'\)\)\{\s*toast\('تبلیغ تپسل هنوز پیکربندی نشده است'\);return;\s*\}/;
+          if (!guard.test(html)) throw new Error('Tapsell readiness check not found.');
+          html = html.replace(guard, "if(!window.cordova){toast('محیط اندروید آماده نیست؛ بازی را دوباره باز کن');return;} if(!window.tapsell){toast('افزونه تپسل بارگذاری نشده است');return;} if(!tapsellReady){toast('تپسل هنوز آماده نیست؛ چند لحظه بعد دوباره بزن');return;} if(TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){toast('شناسه تبلیغ تنظیم نشده است');return;}");
           fs.writeFileSync(file, html);
-          console.log('Added visible ad diagnostics and explicit rewarded button binding.');
+          console.log('Added rewarded-ad diagnostics and explicit button binding.');
           NODE
 
       - name: Improve automatic text contrast for light and dark themes
