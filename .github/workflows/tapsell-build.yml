@@ -87,59 +87,81 @@ jobs:
           console.log('Updated reward callback to accept boolean or string true; kept documented portrait rotation value.');
           NODE
 
-      - name: Add rewarded-ad diagnostics and reliable button binding
+      - name: Fix rewarded-ad request lifecycle in source
         working-directory: app
         run: |
           node <<'NODE'
           const fs = require('fs');
           const file = 'www/index.html';
           let html = fs.readFileSync(file, 'utf8');
-          const fn = /function requestRewardedAd\(action='coins'\)\{\s*activeAdRewardAction=action;/;
-          if (!fn.test(html)) throw new Error('Rewarded-ad function not found.');
-          html = html.replace(fn, m => m + "\n if(window.__pbAdRequestInFlight){toast('درخواست قبلی تبلیغ هنوز در حال انجام است؛ کمی صبر کن');return;} window.__pbAdRequestInFlight=true; toast('در حال بررسی اتصال تبلیغ...');");
-          const reqCb = "if(!result)return;";
-          if (!html.includes(reqCb)) throw new Error('Tapsell request callback start not found for request lock.');
-          html = html.replace(reqCb, "if(!result){window.__pbAdRequestInFlight=false;return;} if(result.action!=='onAdAvailable')window.__pbAdRequestInFlight=false;");
-          const rewardCb = "if(result&&result.action==='onAdShowFinished'&&String(result.completed).toLowerCase()==='true'&&String(result.rewarded).toLowerCase()==='true'&&activeAdRewardCallback){";
-          if (!html.includes(rewardCb)) throw new Error('Tapsell reward callback not found for request lock.');
-          html = html.replace(rewardCb, "if(result&&result.action==='onAdShowFinished')window.__pbAdRequestInFlight=false; "+rewardCb);
-          const showCb = "function(showResult){\n     // Reward is granted only by the SDK's onAdShowFinished callback.\n    });";
-          if (!html.includes(showCb)) throw new Error('Tapsell show callback not found for request lock.');
-          html = html.replace(showCb, "function(showResult){\n     if(showResult&&showResult.action&&showResult.action!=='onAdShowFinished'&&showResult.action!=='onAdShowStarted'){window.__pbAdRequestInFlight=false;alert('خطای نمایش تبلیغ\\n'+JSON.stringify(showResult,null,2));}\n     // Reward is granted only by the SDK's onAdShowFinished callback.\n    });");
-          const initGuard = "if(!window.cordova||!window.tapsell||!tapsellReady||TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){";
-          if (!html.includes(initGuard)) throw new Error('Tapsell readiness guard not found for request lock.');
-          html = html.replace(initGuard, "if(!window.cordova||!window.tapsell||!tapsellReady||TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){window.__pbAdRequestInFlight=false;");
-          const bind = /\$\('rewardAd'\)\.onclick=requestRewardedAd;/;
-          if (!bind.test(html)) throw new Error('Rewarded-ad button binding not found.');
-          html = html.replace(bind, "$('rewardAd').onclick=()=>requestRewardedAd('coins');");
-          const guard = /if\(!window\.cordova\|\|!window\.tapsell\|\|!tapsellReady\|\|TAPSELL_CONFIG\.rewardedZoneId\.includes\('PASTE_'\)\)\{(?:window\.__pbAdRequestInFlight=false;)?\s*toast\('تبلیغ تپسل هنوز پیکربندی نشده است'\);return;\s*\}/;
-          if (!guard.test(html)) throw new Error('Tapsell readiness check not found.');
-          html = html.replace(guard, "if(!window.cordova){toast('محیط اندروید آماده نیست؛ بازی را دوباره باز کن');return;} if(!window.tapsell){toast('افزونه تپسل بارگذاری نشده است');return;} if(!tapsellReady){toast('تپسل هنوز آماده نیست؛ چند لحظه بعد دوباره بزن');return;} if(TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){toast('شناسه تبلیغ تنظیم نشده است');return;}");
-          const noNet = "else if(result.action==='onNoNetwork')toast('اتصال اینترنت را بررسی کن');";
-          if (!html.includes(noNet)) throw new Error('Tapsell network callback not found.');
-          html = html.replace(noNet, "else if(result.action==='onNoNetwork')toast('تپسل از طریق این اتصال به شبکه دسترسی ندارد؛ VPN یا اینترنت را بررسی کن'); else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));");
-          const genericError = "else toast('دریافت تبلیغ ناموفق بود؛ دوباره تلاش کن');";
-          if (!html.includes(genericError)) throw new Error('Generic Tapsell error branch not found.');
-          html = html.replace(genericError, "else alert('گزارش خطای تپسل\\n'+JSON.stringify(result,null,2));");
-          const noNetworkBranch = "else if(result.action==='onNoNetwork')toast('تپسل از طریق این اتصال به شبکه دسترسی ندارد؛ VPN یا اینترنت را بررسی کن');";
-          html = html.replace(noNetworkBranch, "else if(result.action==='onNoNetwork')alert('تپسل: عدم دسترسی به شبکه\\n'+JSON.stringify(result,null,2));");
-          const sdkErrorBranch = "else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));";
-          html = html.replace(sdkErrorBranch, "else if(result.action==='onError')alert('خطای تپسل\\n'+JSON.stringify(result,null,2));");
-          html = html.replace("if(!result){toast('پاسخ تبلیغ خالی بود');return;}", "if(!result){alert('تپسل پاسخ خالی برگرداند.');return;}");
-          html = html.replace("function(showResult){});", "function(showResult){if(showResult&&showResult.action&&showResult.action!=='onAdShowFinished')alert('خطای نمایش تبلیغ\\n'+JSON.stringify(showResult,null,2));});");
-          html = html.replace("}catch(e){activeAdRewardCallback=null;toast('خطا در اتصال به تبلیغ تپسل');}", "}catch(e){activeAdRewardCallback=null;alert('خطای اجرای تپسل\\n'+(e&&e.stack?e.stack:String(e)));}");
-          html = html.replace("}catch(e){tapsellReady=false;}", "}catch(e){tapsellReady=false;alert('خطای راه‌اندازی تپسل\\n'+(e&&e.stack?e.stack:String(e)));}");
-
-          const startToast = "toast('در حال بررسی اتصال تبلیغ...');";
-          if (!html.includes(startToast)) throw new Error('Ad request diagnostic toast not found.');
-          html = html.replace(startToast, startToast + " clearTimeout(window.__pbAdRequestTimer); window.__pbAdRequestTimer=setTimeout(()=>toast('تپسل بعد از ۲۰ ثانیه پاسخی نداد؛ مشکل از ارتباط افزونه با سرور یا تنظیمات تبلیغ است'),20000);");
-          // The request callback is already guarded and reset above; do not patch it a second time.
-          const initCall = "tapsell.initialize(TAPSELL_CONFIG.appKey);";
-          if (!html.includes(initCall)) throw new Error('Tapsell initialization call not found.');
-          html = html.replace(initCall, initCall + " if(typeof tapsell.setDebugMode==='function')tapsell.setDebugMode(true);");
-
-          fs.writeFileSync(file, html);
-          console.log('Added rewarded-ad diagnostics and explicit button binding.');
+          const start = html.indexOf("let tapsellReady=false,activeAdRewardAction=");
+          const endMarker = "document.addEventListener('deviceready',initTapsell,false);";
+          const end = html.indexOf(endMarker, start);
+          if (start < 0 || end < 0) throw new Error('Original Tapsell source block not found; refusing unsafe patch.');
+          const replacement = `let tapsellReady=false,activeAdRewardCallback=null,adRequestInFlight=false,adRequestTimer=null;
+          function finishAdRequest(){
+           adRequestInFlight=false;
+           if(adRequestTimer){clearTimeout(adRequestTimer);adRequestTimer=null;}
+          }
+          function initTapsell(){
+           if(!window.tapsell||!TAPSELL_CONFIG.appKey||TAPSELL_CONFIG.appKey.includes('PASTE_'))return;
+           try{
+            tapsell.initialize(TAPSELL_CONFIG.appKey);
+            tapsell.setRewardCallback(function(result){
+             if(result&&result.action==='onAdShowFinished'&&String(result.completed).toLowerCase()==='true'&&String(result.rewarded).toLowerCase()==='true'&&activeAdRewardCallback){
+              const cb=activeAdRewardCallback;activeAdRewardCallback=null;finishAdRequest();cb();
+             }else if(result&&result.action==='onAdShowFinished'){
+              activeAdRewardCallback=null;finishAdRequest();toast('تبلیغ کامل تماشا نشد؛ پاداشی ثبت نشد');
+             }
+            });
+            tapsellReady=true;
+           }catch(e){tapsellReady=false;console.error('Tapsell initialization failed',e);}
+          }
+          function requestRewardedAd(action='coins'){
+           if(adRequestInFlight){toast('درخواست قبلی تبلیغ هنوز در حال انجام است؛ کمی صبر کن');return;}
+           if(!window.cordova||!window.tapsell||!tapsellReady||TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){
+            toast('تپسل هنوز آماده نیست؛ چند لحظه بعد دوباره تلاش کن');return;
+           }
+           adRequestInFlight=true;toast('در حال دریافت تبلیغ...');
+           adRequestTimer=setTimeout(()=>{activeAdRewardCallback=null;finishAdRequest();toast('پاسخی از سرویس تبلیغ دریافت نشد؛ دوباره تلاش کن');},30000);
+           try{
+            tapsell.requestAd(TAPSELL_CONFIG.rewardedZoneId,false,function(result){
+             if(!result){activeAdRewardCallback=null;finishAdRequest();toast('پاسخ تبلیغ خالی بود؛ دوباره تلاش کن');return;}
+             if(result.action==='onAdAvailable'&&result.adId){
+              const rewardAction=action;
+              if(adRequestTimer)clearTimeout(adRequestTimer);
+              adRequestTimer=setTimeout(()=>{activeAdRewardCallback=null;finishAdRequest();toast('زمان انتظار تبلیغ تمام شد؛ دوباره تلاش کن');},300000);
+              activeAdRewardCallback=()=>{
+               if(rewardAction==='continue'){
+                grid=Array.from({length:BOARD_SIZE},()=>Array(BOARD_SIZE).fill(null));
+                pieces=smartPieceSet();selected=-1;combo=0;gameOn=true;busy=false;
+                hide('over');renderBoard();renderPieces();updateUI();saveGame();toast('با تماشای تبلیغ به بازی برگشتی!');
+               }else{data.coins+=25;persist();toast('۲۵ سکه پاداش تبلیغ دریافت شد!');}
+              };
+              try{
+               tapsell.showAd(result.adId,true,true,'tapsell_rotation_locked_portrait',true,function(showResult){
+                if(showResult&&showResult.action&&showResult.action!=='onAdShowFinished'&&showResult.action!=='onAdShowStarted'){
+                 activeAdRewardCallback=null;finishAdRequest();toast('نمایش تبلیغ ناموفق بود؛ دوباره تلاش کن');console.error('Tapsell showAd error',showResult);
+                }
+               });
+              }catch(showError){activeAdRewardCallback=null;finishAdRequest();toast('خطا هنگام نمایش تبلیغ');console.error(showError);}
+             }else{
+              activeAdRewardCallback=null;finishAdRequest();
+              if(result.action==='onNoAdAvailable')toast('فعلاً تبلیغی برای نمایش موجود نیست');
+              else if(result.action==='onNoNetwork')toast('اتصال به شبکه تبلیغات برقرار نشد؛ اینترنت یا VPN را بررسی کن');
+              else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));
+              else toast('تبلیغ دریافت نشد؛ دوباره تلاش کن');
+              console.warn('Tapsell request result',result);
+             }
+            });
+           }catch(e){activeAdRewardCallback=null;finishAdRequest();toast('خطا در اتصال به تبلیغ تپسل');console.error(e);}
+          }`;
+          html = html.slice(0,start) + replacement + '\\n' + endMarker + html.slice(end+endMarker.length);
+          const bind = "$('rewardAd').onclick=requestRewardedAd;";
+          if(!html.includes(bind)) throw new Error('Rewarded-ad button binding not found.');
+          html=html.replace(bind,"$('rewardAd').onclick=()=>requestRewardedAd('coins');");
+          fs.writeFileSync(file,html);
+          console.log('Replaced the original Tapsell flow with guarded single-flight requests, timeout recovery, and reward-only-after-completion handling.');
           NODE
 
       - name: Improve automatic text contrast for light and dark themes
