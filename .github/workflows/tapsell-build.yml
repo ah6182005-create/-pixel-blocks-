@@ -156,7 +156,7 @@ jobs:
             });
            }catch(e){activeAdRewardCallback=null;finishAdRequest();toast('خطا در اتصال به تبلیغ تپسل');console.error(e);}
           }`;
-          html = html.slice(0,start) + replacement + '\\n' + endMarker + html.slice(end+endMarker.length);
+          html = html.slice(0,start) + replacement + '\n' + endMarker + html.slice(end+endMarker.length);
           const bind = "$('rewardAd').onclick=requestRewardedAd;";
           if(!html.includes(bind)) throw new Error('Rewarded-ad button binding not found.');
           html=html.replace(bind,"$('rewardAd').onclick=()=>requestRewardedAd('coins');");
