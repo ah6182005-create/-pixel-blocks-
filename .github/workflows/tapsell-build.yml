@@ -109,6 +109,7 @@ jobs:
            if(adRequestTimer){clearTimeout(adRequestTimer);adRequestTimer=null;}
           }
           function initTapsell(){
+           if(tapsellReady)return;
            if(!window.tapsell||!TAPSELL_CONFIG.appKey||TAPSELL_CONFIG.appKey.includes('PASTE_'))return;
            try{
             tapsell.initialize(TAPSELL_CONFIG.appKey);
@@ -129,9 +130,11 @@ jobs:
           }
           function requestRewardedAd(action='coins'){
            if(adRequestInFlight){toast('درخواست تبلیغ قبلی هنوز تمام نشده؛ چند لحظه صبر کن');return;}
-           if(!window.cordova||!window.tapsell||!tapsellReady||TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){
-            toast('سرویس تبلیغ هنوز آماده نیست؛ کمی بعد دوباره تلاش کن');return;
-           }
+           if(!window.cordova){toast('محیط اندروید هنوز آماده نشده؛ بازی را یک بار ببند و باز کن');return;}
+           if(!window.tapsell){toast('افزونه تپسل بارگذاری نشده است');return;}
+           if(TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){toast('شناسه تبلیغ در نسخه نصب‌شده تنظیم نشده است');return;}
+           if(!tapsellReady)initTapsell();
+           if(!tapsellReady){toast('راه‌اندازی تپسل ناموفق بود؛ دوباره تلاش کن');return;}
            adRequestInFlight=true;
            toast('در حال دریافت تبلیغ...');
            adRequestTimer=setTimeout(()=>{
@@ -169,7 +172,7 @@ jobs:
                    clearAdTimers();unlockAdRequest();
                    toast('نتیجه پاداش از تپسل دریافت نشد؛ دوباره تلاش کن');
                   }
-                 },10000);
+                 },30000);
                 }else if(showResult.action==='onShowFailed'||showResult.action==='onError'){
                  activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
                  toast('تپسل نتوانست تبلیغ را نمایش دهد');
