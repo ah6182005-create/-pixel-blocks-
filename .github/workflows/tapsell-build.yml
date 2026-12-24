@@ -113,6 +113,7 @@ jobs:
            if(!window.tapsell||!TAPSELL_CONFIG.appKey||TAPSELL_CONFIG.appKey.includes('PASTE_'))return;
            try{
             tapsell.initialize(TAPSELL_CONFIG.appKey);
+            try{tapsell.setDebugMode(true);}catch(debugError){console.warn('Tapsell debug mode unavailable',debugError);}
             tapsell.setRewardCallback(function(result){
              if(!result||result.action!=='onAdShowFinished')return;
              const cb=activeAdRewardCallback;
@@ -128,7 +129,7 @@ jobs:
             tapsellReady=true;
            }catch(e){tapsellReady=false;console.error('Tapsell initialization failed',e);}
           }
-          function requestRewardedAd(action='coins'){
+          function requestRewardedAd(action='coins',retryAttempt=0){
            if(adRequestInFlight){toast('درخواست تبلیغ قبلی هنوز تمام نشده؛ چند لحظه صبر کن');return;}
            if(!window.cordova){toast('محیط اندروید هنوز آماده نشده؛ بازی را یک بار ببند و باز کن');return;}
            if(!window.tapsell){toast('افزونه تپسل بارگذاری نشده است');return;}
@@ -186,8 +187,13 @@ jobs:
               }
              }else{
               activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
+              if(result.action==='onNoNetwork'&&retryAttempt<1){
+               toast('اتصال تبلیغات برقرار نشد؛ یک بار دیگر تلاش می‌کنیم...');
+               setTimeout(()=>requestRewardedAd(action,retryAttempt+1),3000);
+               return;
+              }
               if(result.action==='onNoAdAvailable')toast('فعلاً تبلیغی برای نمایش موجود نیست');
-              else if(result.action==='onNoNetwork')toast('اتصال به سرور تبلیغات برقرار نشد؛ اینترنت را بررسی کن');
+              else if(result.action==='onNoNetwork')toast('تپسل از طریق این اتصال در دسترس نیست؛ VPN یا اینترنت را بررسی کن');
               else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));
               else if(result.action==='onExpiring')toast('تبلیغ منقضی شد؛ دوباره درخواست بده');
               else toast('تبلیغ دریافت نشد؛ دوباره تلاش کن');
