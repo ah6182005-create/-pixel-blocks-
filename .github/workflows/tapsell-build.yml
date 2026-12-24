@@ -166,7 +166,7 @@ jobs:
                toast('نمایش تبلیغ بیش از حد طول کشید؛ درخواست آزاد شد');
               },300000);
               try{
-               tapsell.showAd(result.adId,true,true,'tapsell_rotation_locked_portrait',true,function(showResult){
+               tapsell.showAd(result.adId,false,true,'tapsell_rotation_locked_portrait',true,function(showResult){
                 if(!showResult)return;
                 if(showResult.action==='onOpened'){
                  console.log('Tapsell ad opened',showResult.adId||'');
