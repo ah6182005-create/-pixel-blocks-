@@ -1,0 +1,27 @@
+name: Inspect V131 UI source
+on:
+  push:
+    branches:
+      - main
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect V131 archive and UI selectors
+        shell: bash
+        run: |
+          set -e
+          test -f "PIXEL_BLOCKS_V131_Free_Release_Base.zip"
+          mkdir -p /tmp/v131
+          unzip -q "PIXEL_BLOCKS_V131_Free_Release_Base.zip" -d /tmp/v131
+          echo "=== SOURCE FILES ==="
+          find /tmp/v131 -maxdepth 4 -type f | head -100
+          echo "=== HTML/CSS/JS FILES ==="
+          find /tmp/v131 -type f \\( -name '*.html' -o -name '*.css' -o -name '*.js' \\) | head -100
+          echo "=== UI TEXT / SKIP / BLUR MATCHES ==="
+          grep -RniE 'skip|رد کردن|تبلیغ|blur|opacity|filter:|text-shadow|font-size' /tmp/v131 --include='*.html' --include='*.css' --include='*.js' | head -180 || true
+          echo "=== PACKAGE / CORDOVA CONFIG ==="
+          find /tmp/v131 -maxdepth 3 -type f \\( -name 'config.xml' -o -name 'package.json' -o -name 'build.gradle' \\) -print
