@@ -36,6 +36,12 @@ jobs:
           mkdir -p app
           unzip -q 'PIXEL_BLOCKS_Tapsell_GitHub_Ready(1).zip' -d app
 
+      - name: Inspect skip-ad button markup before UI patch
+        working-directory: app
+        run: |
+          echo "=== SKIP AD / AD CLOSE SOURCE ==="
+          grep -RniE 'رد کردن|skip|تبلیغ|ad.*(skip|close)|skip.*ad' www --include='*.html' --include='*.css' --include='*.js' | head -100 || true
+
       - name: Configure Tapsell credentials
         working-directory: app
         env:
