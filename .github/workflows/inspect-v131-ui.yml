@@ -1,5 +1,6 @@
 name: Inspect V131 UI source
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
