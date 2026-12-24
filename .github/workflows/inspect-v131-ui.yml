@@ -21,8 +21,8 @@ jobs:
           echo "=== SOURCE FILES ==="
           find /tmp/v131 -maxdepth 4 -type f | head -100
           echo "=== HTML/CSS/JS FILES ==="
-          find /tmp/v131 -type f \\( -name '*.html' -o -name '*.css' -o -name '*.js' \\) | head -100
+          find /tmp/v131 -type f | grep -E '\\.(html|css|js)$' | head -100
           echo "=== UI TEXT / SKIP / BLUR MATCHES ==="
           grep -RniE 'skip|رد کردن|تبلیغ|blur|opacity|filter:|text-shadow|font-size' /tmp/v131 --include='*.html' --include='*.css' --include='*.js' | head -180 || true
           echo "=== PACKAGE / CORDOVA CONFIG ==="
-          find /tmp/v131 -maxdepth 3 -type f \\( -name 'config.xml' -o -name 'package.json' -o -name 'build.gradle' \\) -print
+          find /tmp/v131 -maxdepth 3 -type f | grep -E '(config\\.xml|package\\.json|build\\.gradle)$' || true
