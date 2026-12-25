@@ -104,15 +104,36 @@ jobs:
           const endMarker = "document.addEventListener('deviceready',initTapsell,false);";
           const end = html.indexOf(endMarker, start);
           if (start < 0 || end < 0) throw new Error('Original Tapsell source block not found; refusing unsafe patch.');
-          const replacement = `let tapsellReady=false,activeAdRewardCallback=null,adRequestInFlight=false,adRequestTimer=null,adShowTimer=null,adCloseTimer=null;
+          const replacement = `let tapsellReady=false,activeAdRewardCallback=null,adRequestInFlight=false,adShowTimer=null,adCloseTimer=null,cachedRewardedAdId=null,prefetchInFlight=false,prefetchTimer=null;
           function clearAdTimers(){
-           if(adRequestTimer){clearTimeout(adRequestTimer);adRequestTimer=null;}
            if(adShowTimer){clearTimeout(adShowTimer);adShowTimer=null;}
            if(adCloseTimer){clearTimeout(adCloseTimer);adCloseTimer=null;}
           }
-          function unlockAdRequest(){
-           adRequestInFlight=false;
-           if(adRequestTimer){clearTimeout(adRequestTimer);adRequestTimer=null;}
+          function unlockAdRequest(){adRequestInFlight=false;}
+          function prefetchRewardedAd(){
+           if(!tapsellReady||prefetchInFlight||cachedRewardedAdId)return;
+           prefetchInFlight=true;
+           if(prefetchTimer)clearTimeout(prefetchTimer);
+           prefetchTimer=setTimeout(()=>{
+            prefetchInFlight=false;prefetchTimer=null;
+            console.warn('Tapsell prefetch timed out');
+           },60000);
+           try{
+            tapsell.requestAd(TAPSELL_CONFIG.rewardedZoneId,true,function(result){
+             prefetchInFlight=false;
+             if(prefetchTimer){clearTimeout(prefetchTimer);prefetchTimer=null;}
+             if(result&&result.action==='onAdAvailable'&&result.adId){
+              cachedRewardedAdId=result.adId;
+              console.log('Tapsell rewarded ad cached and ready');
+             }else{
+              console.warn('Tapsell prefetch result',result);
+             }
+            });
+           }catch(e){
+            prefetchInFlight=false;
+            if(prefetchTimer){clearTimeout(prefetchTimer);prefetchTimer=null;}
+            console.error('Tapsell prefetch exception',e);
+           }
           }
           function initTapsell(){
            if(tapsellReady)return;
@@ -131,87 +152,70 @@ jobs:
              }else{
               toast('تبلیغ کامل نشد؛ پاداشی ثبت نشد');
              }
+             setTimeout(prefetchRewardedAd,1500);
             });
             tapsellReady=true;
+            setTimeout(prefetchRewardedAd,1500);
            }catch(e){tapsellReady=false;console.error('Tapsell initialization failed',e);}
           }
-          function requestRewardedAd(action='coins',retryAttempt=0){
+          function requestRewardedAd(action='coins'){
            if(adRequestInFlight){toast('درخواست تبلیغ قبلی هنوز تمام نشده؛ چند لحظه صبر کن');return;}
            if(!window.cordova){toast('محیط اندروید هنوز آماده نشده؛ بازی را یک بار ببند و باز کن');return;}
            if(!window.tapsell){toast('افزونه تپسل بارگذاری نشده است');return;}
            if(TAPSELL_CONFIG.rewardedZoneId.includes('PASTE_')){toast('شناسه تبلیغ در نسخه نصب‌شده تنظیم نشده است');return;}
            if(!tapsellReady)initTapsell();
            if(!tapsellReady){toast('راه‌اندازی تپسل ناموفق بود؛ دوباره تلاش کن');return;}
+           if(!cachedRewardedAdId){
+            if(!prefetchInFlight)prefetchRewardedAd();
+            toast('تبلیغ در حال آماده‌سازی است؛ چند لحظه دیگر دوباره بزن');
+            return;
+           }
+           const adId=cachedRewardedAdId;
+           cachedRewardedAdId=null;
            adRequestInFlight=true;
-           toast('در حال دریافت تبلیغ...');
-           adRequestTimer=setTimeout(()=>{
+           const rewardAction=action;
+           activeAdRewardCallback=()=>{
+            if(rewardAction==='continue'){
+             grid=Array.from({length:BOARD_SIZE},()=>Array(BOARD_SIZE).fill(null));
+             pieces=smartPieceSet();selected=-1;combo=0;gameOn=true;busy=false;
+             hide('over');renderBoard();renderPieces();updateUI();saveGame();toast('با تماشای تبلیغ به بازی برگشتی!');
+            }else{data.coins+=25;persist();toast('۲۵ سکه پاداش تبلیغ دریافت شد!');}
+           };
+           adShowTimer=setTimeout(()=>{
             activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
-            toast('پاسخی از تپسل نرسید؛ درخواست آزاد شد، دوباره تلاش کن');
-           },45000);
+            toast('نتیجه نمایش تبلیغ از تپسل نرسید؛ دوباره تلاش کن');
+            setTimeout(prefetchRewardedAd,1500);
+           },180000);
            try{
-            tapsell.requestAd(TAPSELL_CONFIG.rewardedZoneId,false,function(result){
-             if(!result){activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();toast('پاسخ تبلیغ خالی بود');return;}
-             if(result.action==='onAdAvailable'&&result.adId){
-              if(adRequestTimer){clearTimeout(adRequestTimer);adRequestTimer=null;}
-              const rewardAction=action;
-              activeAdRewardCallback=()=>{
-               if(rewardAction==='continue'){
-                grid=Array.from({length:BOARD_SIZE},()=>Array(BOARD_SIZE).fill(null));
-                pieces=smartPieceSet();selected=-1;combo=0;gameOn=true;busy=false;
-                hide('over');renderBoard();renderPieces();updateUI();saveGame();toast('با تماشای تبلیغ به بازی برگشتی!');
-               }else{data.coins+=25;persist();toast('۲۵ سکه پاداش تبلیغ دریافت شد!');}
-              };
-              adShowTimer=setTimeout(()=>{
-               activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
-               toast('نمایش تبلیغ بیش از حد طول کشید؛ درخواست آزاد شد');
-              },300000);
-              try{
-               tapsell.showAd(result.adId,false,true,'tapsell_rotation_locked_portrait',true,function(showResult){
-                if(!showResult)return;
-                if(showResult.action==='onOpened'){
-                 console.log('Tapsell ad opened',showResult.adId||'');
-                }else if(showResult.action==='onClosed'){
-                 console.log('Tapsell ad closed',showResult.adId||'');
-                 if(adCloseTimer)clearTimeout(adCloseTimer);
-                 adCloseTimer=setTimeout(()=>{
-                  if(activeAdRewardCallback){
-                   activeAdRewardCallback=null;
-                   clearAdTimers();unlockAdRequest();
-                   toast('نتیجه پاداش از تپسل دریافت نشد؛ دوباره تلاش کن');
-                  }
-                 },30000);
-                }else if(showResult.action==='onShowFailed'||showResult.action==='onError'){
-                 activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
-                 toast('تپسل نتوانست تبلیغ را نمایش دهد');
-                 console.error('Tapsell showAd failure',showResult);
-                }
-               });
-              }catch(showError){
-               activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
-               toast('خطا هنگام باز کردن تبلیغ');
-               console.error('Tapsell showAd exception',showError);
-              }
-             }else{
+            tapsell.showAd(adId,false,true,'tapsell_rotation_locked_portrait',true,function(showResult){
+             if(!showResult)return;
+             if(showResult.action==='onOpened'){
+              console.log('Tapsell ad opened',showResult.adId||'');
+             }else if(showResult.action==='onClosed'){
+              console.log('Tapsell ad closed',showResult.adId||'');
+              if(adCloseTimer)clearTimeout(adCloseTimer);
+              adCloseTimer=setTimeout(()=>{
+               if(activeAdRewardCallback){
+                activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
+                toast('نتیجه پاداش از تپسل دریافت نشد؛ دوباره تلاش کن');
+                setTimeout(prefetchRewardedAd,1500);
+               }
+              },30000);
+             }else if(showResult.action==='onShowFailed'||showResult.action==='onError'){
               activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
-              if(result.action==='onNoNetwork'&&retryAttempt<1){
-               toast('اتصال تبلیغات برقرار نشد؛ یک بار دیگر تلاش می‌کنیم...');
-               setTimeout(()=>requestRewardedAd(action,retryAttempt+1),3000);
-               return;
-              }
-              if(result.action==='onNoAdAvailable')toast('فعلاً تبلیغی برای نمایش موجود نیست');
-              else if(result.action==='onNoNetwork')toast('تپسل از طریق این اتصال در دسترس نیست؛ VPN یا اینترنت را بررسی کن');
-              else if(result.action==='onError')toast('خطای تپسل: '+(result.error||'دریافت تبلیغ ناموفق بود'));
-              else if(result.action==='onExpiring')toast('تبلیغ منقضی شد؛ دوباره درخواست بده');
-              else toast('تبلیغ دریافت نشد؛ دوباره تلاش کن');
-              console.warn('Tapsell request result',result);
+              toast('تپسل نتوانست تبلیغ را نمایش دهد');
+              console.error('Tapsell showAd failure',showResult);
+              setTimeout(prefetchRewardedAd,1500);
              }
             });
-           }catch(e){
+           }catch(showError){
             activeAdRewardCallback=null;clearAdTimers();unlockAdRequest();
-            toast('خطا در درخواست تبلیغ تپسل');
-            console.error('Tapsell request exception',e);
+            toast('خطا هنگام باز کردن تبلیغ');
+            console.error('Tapsell showAd exception',showError);
+            setTimeout(prefetchRewardedAd,1500);
            }
           }`;
+
           html = html.slice(0,start) + replacement + '\n' + endMarker + html.slice(end+endMarker.length);
           const bind = "$('rewardAd').onclick=requestRewardedAd;";
           if(!html.includes(bind)) throw new Error('Rewarded-ad button binding not found.');
