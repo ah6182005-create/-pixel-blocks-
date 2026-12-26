@@ -1,4 +1,4 @@
-name: Build PIXEL BLOCKS with Tapsell
+name: Build PIXEL BLOCKS with Tapsell # Rebuild reward-callback fix
 on:
   workflow_dispatch:
   push:
